@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2f5583"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="個案紀錄">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<title>個案紀錄</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, clinical, unhurried — a working tool, not a showcase
+   IDEA: a therapist's case folder with numbered index tabs
+   PICTURE: the form itself; the family map is drawn live from the members list
+   COLOUR: white paper, ink, one deep slate-blue accent, soft blue tab fill, brick red only for risk/delete
+   TYPE: Noto Sans TC; 26 / 18 / 16 / 13 — LAYOUT: header, case strip, tab row, one calm 760px column */
+:root{color-scheme:light dark;--bg:light-dark(#f7f7f5,#13161b);--card:light-dark(#fff,#1b1f26);--ink:light-dark(#1d2129,#e6e8ec);--mute:light-dark(#646b78,#9aa1ad);--line:light-dark(#e2e4e8,#2d333d);--ac:light-dark(#2f5583,#93b4de);--acs:light-dark(#e8eef6,#22303f);--warn:light-dark(#a23d2f,#e8998b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.top{background:var(--card);border-bottom:1px solid var(--line);padding:max(14px,env(safe-area-inset-top)) max(4vw,14px,env(safe-area-inset-right)) 0 max(4vw,14px,env(safe-area-inset-left))}
+.tw{max-width:980px;margin:auto}
+.hd{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+h1{font-size:22px;line-height:1.2;margin:0;font-weight:700}h1 span{color:var(--mute);font-weight:400;font-size:15px;margin-inline-start:8px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{min-height:40px;padding:6px 14px;border-radius:8px;border:1px solid var(--ac);background:var(--ac);color:var(--card);cursor:pointer;font-size:15px;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--ac)}.btn.del{border-color:var(--warn);color:var(--warn);background:transparent}
+.btn:disabled{opacity:.55;cursor:wait}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,label.btn:focus-within{outline:2px solid var(--ac);outline-offset:2px}
+.st{font-size:13px;color:var(--mute)}.st.err{color:var(--warn)}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}.note.warn{color:var(--warn)}
+.strip{display:flex;gap:6px;overflow-x:auto;padding:12px 0 2px}
+.cs{flex:none;min-height:36px;padding:4px 12px;border-radius:18px;border:1px solid var(--line);background:transparent;cursor:pointer;font-size:14px}
+.cs.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.tabs{display:flex;gap:2px;overflow-x:auto;margin-top:10px}
+.tab{flex:none;min-height:44px;padding:8px 14px;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;background:transparent;cursor:pointer;color:var(--mute);font-size:15px}
+.tab b{font-weight:500;margin-inline-end:4px}
+.tab.on{background:var(--bg);color:var(--ink);border-color:var(--line);font-weight:500}
+</style>
+<header class="top"><div class="tw">
+  <div class="hd">
+    <h1>Case Insight<span>個案工作紀錄</span></h1>
+    <div class="acts">
+      <span class="st" id="st">載入中…</span>
+      <button class="btn" data-act="addcase">＋ 新增個案</button>
+      <button class="btn ghost" data-act="export">匯出備份</button>
+      <label class="btn ghost">匯入備份<input type="file" id="imp" accept=".json,application/json" hidden></label>
+    </div>
+  </div>
+  <p class="note" id="banner">請以匿名代碼記錄，勿輸入真實姓名、工作單位或其他可識別資訊。</p>
+  <nav class="strip" id="strip" aria-label="個案"></nav>
+  <nav class="tabs" id="tabs" aria-label="階段"></nav>
+</div></header>
+
+<style>
+main{max-width:980px;margin:auto;padding:20px max(4vw,14px) calc(80px + env(safe-area-inset-bottom))}
+.col{max-width:760px}
+h2{font-size:26px;line-height:1.15;margin:4px 0 4px;text-wrap:balance}
+.hint{color:var(--mute);margin:0 0 18px;font-size:15px}
+h3{font-size:18px;margin:26px 0 8px}
+.f{margin:0 0 16px}.lab{display:block;font-size:14px;font-weight:500;margin-bottom:6px}
+input[type=text],input[type=date],select,textarea{width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-size:16px}
+textarea{resize:vertical;line-height:1.6}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:38px;padding:5px 12px;border-radius:19px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:15px}
+.chip.on{background:var(--acs);border-color:var(--ac);color:var(--ac);font-weight:500}
+.chip.on::before{content:"✓ "}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 14px}
+.card>summary{cursor:pointer;font-weight:500;font-size:17px;list-style:none;display:flex;justify-content:space-between;gap:8px}
+.card>summary::-webkit-details-marker{display:none}.card>summary::after{content:"展開";color:var(--mute);font-size:13px;font-weight:400}.card[open]>summary::after{content:"收合"}
+.card[open]>summary{margin-bottom:14px}
+.sub{font-size:13px;color:var(--mute);font-weight:400}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:26px;padding-top:16px;border-top:1px solid var(--line)}
+.empty{padding:48px 0;color:var(--mute)}.empty h2{color:var(--ink)}
+@media(max-width:700px){.three{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main id="main"><div class="empty"><h2>載入中…</h2></div></main>
+
+<style>
+.mrow{display:grid;grid-template-columns:7.5em 6em 9em minmax(0,1fr) 44px;gap:6px;margin-bottom:6px}
+.x{border:1px solid var(--line);border-radius:8px;background:transparent;cursor:pointer;color:var(--warn);font-size:18px;min-height:44px}
+@media(max-width:600px){.mrow{grid-template-columns:1fr 1fr 44px;padding:8px 0;border-bottom:1px solid var(--line)}.mrow .rel{grid-column:1/-1}.mrow .x{grid-row:1;grid-column:3}.mrow input{grid-column:1/-1}}
+.geo{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;margin:4px 0 6px}
+.geo svg{display:block;width:100%;height:auto}
+.leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute);margin-bottom:18px}
+.leg i{display:inline-block;width:26px;height:0;border-top:3px solid;vertical-align:middle;margin-inline-end:6px}
+.count{font-size:13px;color:var(--mute);text-align:end;margin-top:4px}.count.over{color:var(--warn);font-weight:500}
+.draft{white-space:pre-wrap;background:var(--acs);border-radius:10px;padding:14px 16px;margin:10px 0;font-size:16px}
+.ai{display:none}.has-ai .ai{display:inline-flex}.has-ai div.ai{display:block}
+.hist{font-size:15px}.hist p{margin:6px 0 12px;white-space:pre-wrap}
+.rec{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;font:16px/1.75 "Noto Sans TC",system-ui,sans-serif;margin-top:14px}
+.ov{position:fixed;inset:0;background:rgb(0 0 0/.4);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
+.dlg{background:var(--card);border-radius:12px;padding:20px;max-width:440px;width:100%}
+.dlg textarea{min-height:160px;font-size:13px}
+</style>
+<div id="ov" class="ov" hidden><div class="dlg" role="dialog" aria-modal="true"><p id="ovmsg"></p><div id="ovx"></div><div class="row" style="justify-content:flex-end"><button class="btn ghost" data-act="ovno">取消</button><button class="btn" id="ovok" data-act="ovok">確定</button></div></div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const use=n=>window.claude&&window.claude.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
+const getP=(o,p)=>p.split('.').reduce((a,k)=>a==null?undefined:a[k],o);
+const setP=(o,p,v)=>{const k=p.split('.');let a=o;for(let i=0;i<k.length-1;i++){if(a[k[i]]==null)a[k[i]]=/^\d+$/.test(k[i+1])?[]:{};a=a[k[i]]}a[k[k.length-1]]=v};
+const LS='case-insight-v1';
+let cases=[],cur=null,tab=0,mode='load',col=null,sample=null,downloads=null,ovFn=null;
+
+const TABS=['基本資料','原生家庭','心理特徵','概念化','會談紀錄','督導紀錄','完整紀錄'];
+const S1=[
+{t:'text',k:'code',l:'個案匿名代碼',ph:'例如 C-01，勿用真實姓名'},
+{t:'text',k:'s1.age',l:'年齡',ph:'例如 28，或「20 多歲」'},
+{t:'radio',k:'s1.gender',l:'性別',o:['男','女','其他']},
+{t:'radio',k:'s1.status',l:'職業或就學狀態',o:['在職','學生','待業','退休','家管','其他']},
+{t:'text',k:'s1.statusNote',l:'狀態補充',ph:'產業類別、年級等，避免可識別資訊'},
+{t:'area',k:'s1.complaint',l:'主要主述與求助議題',r:3},
+{t:'radio',k:'s1.dx',l:'心理疾病史／診斷',o:['無','有','尚待了解']},
+{t:'text',k:'s1.dxName',l:'診斷名稱'},
+{t:'chips',k:'s1.dxSrc',l:'診斷資訊來源',o:['精神科診斷','心理衡鑑','個案自述','轉介單位','其他']},
+{t:'radio',k:'s1.therapy',l:'心理治療經驗',o:['無','過去曾有','目前同時進行','尚待了解']},
+{t:'radio',k:'s1.psych',l:'精神科就醫',o:['無','過去曾有','目前就醫中','尚待了解']},
+{t:'radio',k:'s1.meds',l:'服藥',o:['無','過去曾服藥','目前服藥中','尚待了解']},
+{t:'text',k:'s1.medsNote',l:'就醫／服藥／治療經驗補充'},
+{t:'chips',k:'s1.sym',l:'近期身心狀態（可複選）',o:['睡眠困擾','食慾變化','焦慮','憂鬱情緒','恐慌','身體化症狀','注意力困難','情緒起伏大','物質使用','自傷意念','自殺意念']},
+{t:'area',k:'s1.symNote',l:'身心狀態補充',r:2}];
+const ROLES={'祖父':[-2,'m'],'祖母':[-2,'f'],'外祖父':[-2,'m'],'外祖母':[-2,'f'],'父親':[-1,'m'],'母親':[-1,'f'],'繼父':[-1,'m'],'繼母':[-1,'f'],'哥哥':[0,'m'],'姊姊':[0,'f'],'弟弟':[0,'m'],'妹妹':[0,'f'],'伴侶':[0,'u'],'子女':[1,'u'],'其他':[1,'u']};
+const ALIVE=['在世','已歿','不詳'],RELS=['親近','普通','疏離','衝突','矛盾（親近又衝突）','斷絕','不詳'];
+const S2A=[{t:'chips',k:'s2.structure',l:'家庭結構',o:['雙親家庭','單親家庭','重組家庭','隔代教養','三代同堂','其他']}];
+const S2B=[
+{t:'chips',k:'s2.atm',l:'家庭整體氛圍（可複選）',o:['溫暖支持','嚴格要求','重視成就','情緒壓抑','衝突頻繁','冷漠疏離','過度保護','混亂不穩定','其他']},
+{t:'area',k:'s2.atmNote',l:'氛圍補充',r:2},
+{t:'radio',k:'s2.parentRel',l:'父母關係',o:['和諧','普通','冷淡','衝突','分居','離婚','一方過世','不詳']},
+{t:'area',k:'s2.parentNote',l:'父母關係補充',r:2},
+{t:'chips',k:'s2.role',l:'個案在家中的角色（可複選）',o:['乖小孩','照顧者','和事佬','代罪羔羊','隱形人','親職化／情緒伴侶','成就者','叛逆者','其他']},
+{t:'area',k:'s2.roleNote',l:'角色補充',r:2},
+{t:'area',k:'s2.events',l:'重要家庭事件與經驗',r:3},
+{t:'area',k:'s2.support',l:'家庭支持系統',r:2}];
+const S3=[
+['emo','1. 情緒經驗',['焦慮','憂鬱','憤怒','羞愧','罪惡感','孤單','無助','委屈','恐懼','麻木']],
+['cog','2. 認知與自我信念',['我不夠好','我是負擔','必須完美','不能犯錯','別人不可靠','我的需要不重要','我要靠自己']],
+['rel','3. 人際與行為因應',['討好','退縮','過度負責','依賴','控制','迴避衝突','情緒爆發','過度工作']],
+['def','4. 防衛與自我保護方式',['理智化','否認','壓抑','投射','合理化','迴避','解離','幽默','過度控制']],
+['need','5. 內在需求',['被看見','被接納','安全感','自主','連結','肯定','控制感','休息']],
+['core','6. 核心痛點與重要議題',null]];
+const THEO=['人際歷程取向','認知行為治療（CBT）','依附理論','心理動力取向','完形治療','內在家庭系統（IFS）','身體經驗取向（SE）'];
+const INTV=['同理反映','情緒聚焦','此時此地','認知重構','探索早期經驗','空椅','身體覺察','心理教育','危機評估','作業練習'];
+const SUPC=['個案概念化','治療關係','情緒接觸與防衛','介入策略','個案抗拒','心理師反移情','倫理與危機評估','其他'];
+
+function norm(c){c.s1=c.s1||{};c.s2=c.s2||{};c.s2.members=c.s2.members||[];c.s3=c.s3||{};c.s4=c.s4||{};c.s4.theories=c.s4.theories||[];c.s4.history=c.s4.history||[];c.sessions=c.sessions||[];c.sups=c.sups||[];c.sups.forEach(s=>s.items=s.items||[]);return c}
+function newCase(){return norm({id:uid(),created:Date.now(),updated:Date.now(),code:'C-'+String(cases.length+1).padStart(2,'0')})}
+
+const opts=(l,v)=>'<option value="">—</option>'+l.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('');
+function fld(f){const v=getP(cur,f.k),lab=`<span class="lab">${esc(f.l)}</span>`;
+  if(f.t==='text'||f.t==='date')return `<div class="f"><label>${lab}<input type="${f.t}" data-k="${f.k}" value="${esc(v)}" placeholder="${esc(f.ph||'')}"></label></div>`;
+  if(f.t==='area')return `<div class="f"><label>${lab}<textarea data-k="${f.k}" rows="${f.r||3}" placeholder="${esc(f.ph||'')}">${esc(v)}</textarea></label></div>`;
+  if(f.t==='sel')return `<div class="f"><label>${lab}<select data-k="${f.k}">${opts(f.o,v)}</select></label></div>`;
+  const a=f.t==='chips'?(v||[]):[v];
+  return `<div class="f">${lab}<div class="chips" data-k="${f.k}" data-m="${f.t==='chips'?1:0}">${f.o.map(o=>`<button type="button" class="chip${a.includes(o)?' on':''}" data-v="${esc(o)}" aria-pressed="${a.includes(o)}">${esc(o)}</button>`).join('')}</div></div>`}
+const head=(t,h)=>`<h2>${esc(t)}</h2><p class="hint">${esc(h)}</p>`;
+const foot=(extra='')=>`<div class="foot"><span>${extra}</span>${tab<6?`<button class="btn ghost" data-act="next">下一階段：${TABS[tab+1]} →</button>`:''}</div>`;
+
+/* ---------- views ---------- */
+function v1(){return head('第一階段　個案基本資料與身心疾病史','未填寫的欄位，在完整紀錄中會標示為「尚待了解」。')+S1.map(fld).join('')+foot('<button class="btn del" data-act="delcase">刪除此個案</button>')}
+function v2(){const m=cur.s2.members;
+  return head('第二階段　原生家庭與家庭圖','新增家庭成員後，下方家庭圖會自動更新。')+S2A.map(fld).join('')+
+  `<div class="f"><span class="lab">家庭成員與個案的關係</span>${m.map((x,i)=>`<div class="mrow"><select data-k="s2.members.${i}.role" aria-label="稱謂">${opts(Object.keys(ROLES),x.role)}</select><select data-k="s2.members.${i}.alive" aria-label="在世狀況">${opts(ALIVE,x.alive)}</select><select class="rel" data-k="s2.members.${i}.rel" aria-label="與個案關係">${opts(RELS,x.rel)}</select><input type="text" data-k="s2.members.${i}.note" value="${esc(x.note)}" placeholder="備註：年齡、互動特色、重要事件" aria-label="備註"><button class="x" data-act="delmem" data-i="${i}" aria-label="刪除成員">×</button></div>`).join('')}
+  <button class="btn ghost" data-act="addmem">＋ 新增成員</button></div>
+  <div class="geo"><svg id="geo" viewBox="0 0 640 360" role="img" aria-label="家庭關係簡圖"></svg></div>
+  <div class="leg"><span><i style="border-color:var(--ac)"></i>親近</span><span><i style="border-color:var(--mute);border-top-width:1.5px"></i>普通</span><span><i style="border-color:var(--mute);border-top-style:dashed"></i>疏離</span><span><i style="border-color:var(--warn)"></i>衝突</span><span><i style="border-color:var(--warn);border-top-style:dashed"></i>矛盾</span><span>╫ 斷絕</span><span>✕ 已歿</span></div>`+
+  S2B.map(fld).join('')+foot()}
+function v3(){return head('第三階段　心理特徵與內在模式','每個面向都分開記錄個案自述、心理師觀察與初步推論；推論只是待驗證的假設。')+
+  S3.map(([k,t,tags])=>`<details class="card" open><summary>${esc(t)}</summary>${tags?fld({t:'chips',k:`s3.${k}.tags`,l:'快速標記',o:tags}):''}<div class="three">${fld({t:'area',k:`s3.${k}.self`,l:'個案自述',r:3})}${fld({t:'area',k:`s3.${k}.obs`,l:'心理師觀察',r:3})}${fld({t:'area',k:`s3.${k}.inf`,l:'初步推論（待驗證）',r:3})}</div></details>`).join('')+foot()}
+function v4(){const s=cur.s4,n=(s.text||'').length;
+  return head('第四階段　個案概念化','以一段 300 字以內的工作假設呈現，可隨會談與督導持續修正。')+
+  fld({t:'chips',k:'s4.theories',l:'參考的理論取向（可複選）',o:THEO})+
+  `<div class="ai"><button class="btn ai" data-act="aiconcept">AI 依前三階段產生假設草稿</button><p class="note">AI 只根據你填寫的資料推論；草稿不會自動覆蓋，由你決定是否採用。</p><div id="cdraft" class="draft" hidden></div><div class="row" id="cadopt" hidden><button class="btn ghost" data-act="adopt">採用為概念化內容</button></div></div>
+  <div class="f" style="margin-top:14px"><label><span class="lab">個案概念化（工作假設）</span><textarea id="ctext" data-k="s4.text" rows="9">${esc(s.text)}</textarea></label><div class="count${n>300?' over':''}" id="ccount">${n} / 300 字</div></div>
+  <div class="row"><button class="btn ghost" data-act="savever">存為一個版本</button><span class="note">保留每次修正，方便對照督導前後的變化。</span></div>`+
+  (s.history.length?`<h3>歷次版本（${s.history.length}）</h3><div class="hist">${s.history.map(h=>`<details class="card"><summary>${esc(h.date)}</summary><p>${esc(h.text)}</p></details>`).join('')}</div>`:'')+foot()}
+function v5(){const L=cur.sessions.map((s,i)=>[s,i]).reverse();
+  return head('第五階段　單次會談紀錄','每次會談新增一筆，以個案實際談話內容與生活事件為主。')+
+  `<div class="row" style="margin:0 0 16px"><button class="btn" data-act="addses">＋ 新增會談紀錄</button></div>`+
+  (L.length?L.map(([s,i],j)=>{const p=`sessions.${i}`;return `<details class="card"${j===0?' open':''}><summary>第 ${esc(s.no||'?')} 次會談 <span class="sub">${esc(s.date||'')}</span></summary>
+  <div class="three">${fld({t:'date',k:p+'.date',l:'會談日期'})}${fld({t:'text',k:p+'.no',l:'會談次數'})}</div>
+  ${fld({t:'area',k:p+'.events',l:'主要生活事件與困擾',r:4,ph:'多筆事件可分段記錄'})}
+  <div class="three">${fld({t:'area',k:p+'.emo',l:'情緒反應',r:3})}${fld({t:'area',k:p+'.cog',l:'認知反應',r:3})}${fld({t:'area',k:p+'.beh',l:'行為反應',r:3})}</div>
+  ${fld({t:'area',k:p+'.obs',l:'心理師觀察',r:3})}${fld({t:'chips',k:p+'.interv',l:'介入與處遇',o:INTV})}${fld({t:'text',k:p+'.intervNote',l:'介入補充'})}
+  ${fld({t:'area',k:p+'.reflect',l:'心理師自我省察',r:3})}${fld({t:'text',k:p+'.next',l:'下次工作方向（一句話）'})}
+  <div class="ai"><button class="btn ghost ai" data-act="aises" data-i="${i}">AI 整理本次會談歷程</button></div>
+  ${fld({t:'area',k:p+'.summary',l:'會談歷程摘要',r:5,ph:'可自行撰寫，或用 AI 整理後再修改'})}
+  <div class="row"><button class="btn del" data-act="delses" data-i="${i}">刪除這次紀錄</button></div></details>`}).join(''):'<p class="note">還沒有會談紀錄。</p>')+foot()}
+function v6(){const L=cur.sups.map((s,i)=>[s,i]).reverse();
+  return head('第六階段　督導提問與回饋','每次督導獨立建立紀錄；每個問題都有自己的督導回應欄位。')+
+  `<div class="row" style="margin:0 0 16px"><button class="btn" data-act="addsup">＋ 新增督導紀錄</button></div>`+
+  (L.length?L.map(([s,i],j)=>{const p=`sups.${i}`;return `<details class="card"${j===0?' open':''}><summary>督導 <span class="sub">${esc(s.date||'')}</span></summary>
+  ${fld({t:'date',k:p+'.date',l:'督導日期'})}
+  ${s.items.map((q,qi)=>`<div class="card" style="background:var(--bg)"><div class="row" style="margin:0 0 10px;justify-content:space-between"><strong>問題 ${qi+1}</strong><button class="x" style="width:44px" data-act="delitem" data-s="${i}" data-i="${qi}" aria-label="刪除問題">×</button></div>
+  ${fld({t:'sel',k:`${p}.items.${qi}.cat`,l:'問題類型',o:SUPC})}${fld({t:'area',k:`${p}.items.${qi}.q`,l:'督導問題（保留原本的疑問與困惑）',r:3})}${fld({t:'area',k:`${p}.items.${qi}.a`,l:'督導回應',r:3})}</div>`).join('')}
+  <div class="row" style="margin:0 0 16px"><button class="btn ghost" data-act="additem" data-s="${i}">＋ 新增督導問題</button></div>
+  ${fld({t:'area',k:p+'.findings',l:'督導後的重要發現',r:3})}${fld({t:'area',k:p+'.revision',l:'個案概念化修正',r:3})}${fld({t:'text',k:p+'.next',l:'後續工作方向（一句話）'})}
+  <div class="row"><button class="btn del" data-act="delsup" data-i="${i}">刪除這次督導</button></div></details>`}).join(''):'<p class="note">還沒有督導紀錄。</p>')+foot()}
+function v7(){return head('完整個案紀錄','依八個段落自動整合，可直接複製到督導或臨床紀錄。')+
+  `<div class="row"><button class="btn" data-act="copy">複製全文</button><button class="btn ghost" data-act="dl" id="dlb">下載 .txt</button><span class="note" id="cpmsg"></span></div><div class="rec" id="rec">${esc(rec(cur))}</div>`}
+const VIEWS=[v1,v2,v3,v4,v5,v6,v7];
+
+/* ---------- record text ---------- */
+function rec(c,parts=[1,2,3,4,5,6,7,8]){const u=x=>Array.isArray(x)?x.join('、'):(x||''),v=x=>u(x)||'尚待了解',L=[],P=n=>parts.includes(n),s1=c.s1,s2=c.s2;
+  if(parts.length===8)L.push(`個案紀錄｜${c.code||'未命名'}（產出日期 ${today()}）`,'');
+  if(P(1)){L.push('一、個案基本資料與身心疾病史',`個案代碼：${v(c.code)}　年齡：${v(s1.age)}　性別：${v(s1.gender)}`,`職業／就學：${v(s1.status)}${s1.statusNote?'（'+s1.statusNote+'）':''}`,`主要主述與求助議題：${v(s1.complaint)}`,`心理疾病史／診斷：${v(s1.dx)}${s1.dxName?'：'+s1.dxName:''}${u(s1.dxSrc)?'（資訊來源：'+u(s1.dxSrc)+'）':''}`,`心理治療經驗：${v(s1.therapy)}　精神科就醫：${v(s1.psych)}　服藥：${v(s1.meds)}`);
+    if(s1.medsNote)L.push(`補充：${s1.medsNote}`);L.push(`近期身心狀態：${v(s1.sym)}${s1.symNote?'；'+s1.symNote:''}`,'')}
+  if(P(2)){L.push('二、原生家庭與家庭關係',`家庭結構：${v(s2.structure)}`);
+    s2.members.filter(m=>m.role).forEach(m=>L.push(`・${m.role}（${m.alive||'在世狀況不詳'}）｜與個案：${m.rel||'不詳'}${m.note?'｜'+m.note:''}`));
+    L.push(`家庭氛圍：${v(s2.atm)}${s2.atmNote?'；'+s2.atmNote:''}`,`父母關係：${v(s2.parentRel)}${s2.parentNote?'；'+s2.parentNote:''}`,`個案在家中的角色：${v(s2.role)}${s2.roleNote?'；'+s2.roleNote:''}`,`重要家庭經驗：${v(s2.events)}`,`家庭支持系統：${v(s2.support)}`,'')}
+  if(P(3)){L.push('三、心理特徵與內在模式');S3.forEach(([k,t])=>{const b=c.s3[k]||{};L.push(t);const r=[];if(u(b.tags))r.push(`　標記：${u(b.tags)}`);if(b.self)r.push(`　個案自述：${b.self}`);if(b.obs)r.push(`　心理師觀察：${b.obs}`);if(b.inf)r.push(`　初步推論（待驗證）：${b.inf}`);L.push(...(r.length?r:['　尚待了解']))});L.push('')}
+  if(P(4)){L.push('四、個案概念化（工作假設）',c.s4.text||'尚未撰寫','')}
+  const ses=[...c.sessions].sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  if(P(5)){L.push('五、單次會談歷程摘要');if(!ses.length)L.push('尚無會談紀錄');ses.forEach(s=>{L.push(`第 ${s.no||'?'} 次（${s.date||'日期未填'}）`);if(s.summary)L.push(`　歷程摘要：${s.summary}`);else if(s.events)L.push(`　主要事件與困擾：${s.events}`);const r=[['情緒',s.emo],['認知',s.cog],['行為',s.beh]].filter(x=>x[1]);if(r.length)L.push('　個案反應：'+r.map(x=>x[0]+'—'+x[1]).join('；'));if(s.obs)L.push(`　心理師觀察：${s.obs}`);if(u(s.interv)||s.intervNote)L.push(`　介入與處遇：${[u(s.interv),s.intervNote].filter(Boolean).join('；')}`);if(s.next)L.push(`　下次工作方向：${s.next}`)});L.push('')}
+  if(P(6)){L.push('六、督導提問與回饋');const sp=[...c.sups].sort((a,b)=>(a.date||'').localeCompare(b.date||''));if(!sp.length)L.push('尚無督導紀錄');sp.forEach(s=>{L.push(`督導日期：${s.date||'未填'}`);s.items.forEach((q,i)=>{L.push(`　問題 ${i+1}${q.cat?'［'+q.cat+'］':''}：${q.q||'—'}`,`　督導回應：${q.a||'—'}`)});if(s.findings)L.push(`　重要發現：${s.findings}`);if(s.revision)L.push(`　概念化修正：${s.revision}`);if(s.next)L.push(`　後續工作方向：${s.next}`)});L.push('')}
+  if(P(7)){L.push('七、心理師自我省察');const r=ses.filter(s=>s.reflect);L.push(...(r.length?r.map(s=>`・第 ${s.no||'?'} 次（${s.date||''}）：${s.reflect}`):['尚無紀錄']),'')}
+  if(P(8)){L.push('八、尚待了解或補充的資料');const miss=[];S1.forEach(f=>{if(f.k!=='s1.dxName'&&f.k!=='s1.medsNote'&&f.k!=='s1.statusNote'&&f.k!=='s1.symNote'&&!u(getP(c,f.k)))miss.push(f.l)});
+    [['s2.structure','家庭結構'],['s2.atm','家庭氛圍'],['s2.parentRel','父母關係'],['s2.role','個案在家中的角色'],['s2.events','重要家庭經驗'],['s2.support','家庭支持系統']].forEach(([k,l])=>{if(!u(getP(c,k)))miss.push(l)});
+    if(!s2.members.length)miss.push('家庭成員');S3.forEach(([k,t])=>{const b=c.s3[k]||{};if(!u(b.tags)&&!b.self&&!b.obs&&!b.inf)miss.push(t.slice(3))});if(!c.s4.text)miss.push('個案概念化');
+    L.push(miss.length?miss.map(m=>'・'+m).join('\n'):'目前沒有空白欄位')}
+  return L.join('\n')}
+
+/* ---------- family map ---------- */
+function drawGeo(){const s=$('#geo');if(!s)return;const ms=cur.s2.members.filter(m=>ROLES[m.role]);const Y={'-2':50,'-1':140,'0':236,'1':320};const cx=320;
+  const rows={'-2':[],'-1':[],'0':[],'1':[]};ms.forEach(m=>rows[ROLES[m.role][0]].push(m));const pos=[];
+  for(const g of ['-2','-1','1']){const r=rows[g];r.forEach((m,i)=>pos.push([m,640*(i+1)/(r.length+1),Y[g]]))}
+  rows['0'].forEach((m,i)=>{const side=i%2?1:-1,step=Math.floor(i/2)+1;pos.push([m,cx+side*step*Math.min(110,280/Math.ceil(rows['0'].length/2)),Y['0']])});
+  const ln=(m,x,y)=>{const r=m.rel||'不詳',st={'親近':'stroke="var(--ac)" stroke-width="3.5"','普通':'stroke="var(--mute)" stroke-width="1.5"','疏離':'stroke="var(--mute)" stroke-width="2" stroke-dasharray="8 7"','衝突':'stroke="var(--warn)" stroke-width="3"','矛盾（親近又衝突）':'stroke="var(--warn)" stroke-width="3" stroke-dasharray="10 5"','斷絕':'stroke="var(--mute)" stroke-width="1.5"','不詳':'stroke="var(--line)" stroke-width="2" stroke-dasharray="2 5"'}[r]||'';
+    let o=`<line x1="${cx}" y1="${Y['0']}" x2="${x}" y2="${y}" ${st}/>`;if(r==='斷絕'){const mx=(cx+x)/2,my=(Y['0']+y)/2;o+=`<g stroke="var(--ink)" stroke-width="2"><line x1="${mx-8}" y1="${my+9}" x2="${mx-2}" y2="${my-9}"/><line x1="${mx+2}" y1="${my+9}" x2="${mx+8}" y2="${my-9}"/></g>`}return o};
+  const nd=(x,y,sex,dead,label,me)=>{const sh=sex==='m'?`<rect x="${x-20}" y="${y-20}" width="40" height="40" rx="3"/>`:sex==='f'?`<circle cx="${x}" cy="${y}" r="21"/>`:`<polygon points="${x},${y-23} ${x+23},${y} ${x},${y+23} ${x-23},${y}"/>`;
+    return `<g fill="var(--card)" stroke="var(--ink)" stroke-width="${me?3.5:2}">${sh}</g>${dead?`<g stroke="var(--ink)" stroke-width="2"><line x1="${x-15}" y1="${y-15}" x2="${x+15}" y2="${y+15}"/><line x1="${x+15}" y1="${y-15}" x2="${x-15}" y2="${y+15}"/></g>`:''}<text x="${x}" y="${y+42}" text-anchor="middle" font-size="17" fill="var(--ink)" font-weight="${me?700:400}">${esc(label)}</text>`};
+  const g=cur.s1.gender,me=g==='男'?'m':g==='女'?'f':'u';
+  s.innerHTML=pos.map(([m,x,y])=>ln(m,x,y)).join('')+pos.map(([m,x,y])=>nd(x,y,ROLES[m.role][1],m.alive==='已歿',m.role,false)).join('')+nd(cx,Y['0'],me,false,'個案',true)+(ms.length?'':`<text x="320" y="130" text-anchor="middle" font-size="17" fill="var(--mute)">新增家庭成員後，這裡會畫出關係簡圖</text>`)}
+
+/* ---------- render ---------- */
+function renderTop(){$('#strip').innerHTML=cases.map(c=>`<button class="cs${c===cur?' on':''}" data-act="selcase" data-id="${esc(c.id)}">${esc(c.code||'未命名')}</button>`).join('');
+  $('#tabs').innerHTML=cur?TABS.map((t,i)=>`<button class="tab${i===tab?' on':''}" data-act="tab" data-t="${i}"><b>${i<6?i+1:'＊'}</b>${t}</button>`).join(''):''}
+function render(){renderTop();const m=$('#main');
+  if(!cur){m.innerHTML=`<div class="empty col"><h2>建立第一位個案</h2><p class="hint">依六個階段逐步整理：基本資料、原生家庭、心理特徵、概念化、會談紀錄、督導紀錄，最後整合成完整個案紀錄。</p><button class="btn" data-act="addcase">＋ 新增個案</button></div>`;return}
+  m.innerHTML=`<div class="col">${VIEWS[tab]()}</div>`;if(tab===1)drawGeo()}
+function status(t,err){const e=$('#st');e.textContent=t;e.className='st'+(err?' err':'')}
+
+/* ---------- storage ---------- */
+const dirty=new Set();let tmr=null,chain=Promise.resolve();
+function touch(){if(!cur)return;cur.updated=Date.now();dirty.add(cur.id);status('尚未儲存…');clearTimeout(tmr);tmr=setTimeout(flush,900)}
+function flush(){const ids=[...dirty];dirty.clear();if(!ids.length)return;
+  if(mode!=='db'){try{localStorage.setItem(LS,JSON.stringify(cases));status('已儲存在手機')}catch(e){status('無法儲存，請先匯出備份',1)}return}
+  status('儲存中…');
+  chain=chain.then(async()=>{for(const id of ids){const c=cases.find(x=>x.id===id);try{c?await col.doc(id).set(JSON.parse(JSON.stringify(c))):await col.doc(id).delete()}catch(e){dirty.add(id);status(e&&e.code==='quota_exceeded'?'雲端空間已滿，請匯出備份':'儲存失敗，稍後自動重試',1);clearTimeout(tmr);tmr=setTimeout(flush,5000);return}}if(!dirty.size)status('已儲存')})}
+function useLocal(why){mode='local';try{cases=(JSON.parse(localStorage.getItem(LS)||'[]')).map(norm)}catch(e){cases=[]}
+  const b=$('#banner');b.className='note warn';b.textContent=`${why}：資料目前只存在這個瀏覽器，請定期「匯出備份」。請以匿名代碼記錄，勿輸入可識別資訊。`;status('本機模式');start()}
+function start(){cases.sort((a,b)=>(b.updated||0)-(a.updated||0));cur=cases[0]||null;tab=0;render()}
+
+/* ---------- dialog ---------- */
+function ask(msg,fn,extra='',okText='確定'){$('#ovmsg').textContent=msg;$('#ovx').innerHTML=extra;$('#ovok').textContent=okText;$('#ovok').hidden=!fn;ovFn=fn;$('#ov').hidden=false}
+
+/* ---------- files ---------- */
+async function saveFile(fn,text,type){const blob=new Blob([text],{type});
+  try{const f=new File([blob],fn,{type});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:fn});return true}}catch(e){if(e&&e.name==='AbortError')return false}
+  try{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);return true}catch(e){return false}}
+function banner(){const bk=localStorage.getItem(LS+'-backup');$('#banner').textContent=`資料只存在這支手機的這個 App 裡，不會上傳。${bk?'上次備份：'+bk+'。':'尚未備份過，'}請定期「匯出備份」。請以匿名代碼記錄。`}
+/* ---------- AI ---------- */
+async function ai(prompt,out,btn){btn.disabled=true;const t=btn.textContent;btn.textContent='整理中…';out.hidden=false;out.textContent='思考中…';
+  try{const r=await sample(prompt,{modelTier:'complex',cache:false,onText:({text})=>{out.textContent=text}});out.textContent=r.text;return r.text}
+  catch(e){out.textContent=e&&e.code==='not_granted'?'未授權使用 AI 功能。':e&&e.code==='rate_limited'?'使用太頻繁，請稍後再試。':'AI 暫時無法回應，請稍後再試。';return null}
+  finally{btn.disabled=false;btn.textContent=t}}
+const RULE='規則：只根據提供的資料，不補充或想像未提供的個案資訊；清楚區分個案自述、心理師觀察與推論；所有推論以「可能」「或許」「值得探索」等假設語氣呈現，不作診斷；不急於歸因於原生家庭或早期創傷，不過度推論潛意識；不提供處遇建議；使用繁體中文。';
+
+/* ---------- events ---------- */
+function onField(e){const el=e.target,k=el.dataset&&el.dataset.k;if(!k||!cur)return;setP(cur,k,el.value);touch();
+  if(k==='code')renderTop();if(k.startsWith('s2.members'))drawGeo();
+  if(k==='s4.text'){const n=el.value.length,c=$('#ccount');c.textContent=`${n} / 300 字`;c.classList.toggle('over',n>300)}}
+document.addEventListener('input',onField);document.addEventListener('change',e=>{if(e.target.tagName==='SELECT')onField(e)});
+document.addEventListener('click',async e=>{
+  const ch=e.target.closest('.chip');
+  if(ch&&cur){const g=ch.parentElement,k=g.dataset.k,v=ch.dataset.v;
+    if(g.dataset.m==='1'){let a=[...(getP(cur,k)||[])];a=a.includes(v)?a.filter(x=>x!==v):[...a,v];setP(cur,k,a)}
+    else{setP(cur,k,getP(cur,k)===v?'':v);g.querySelectorAll('.chip').forEach(b=>{if(b!==ch){b.classList.remove('on');b.setAttribute('aria-pressed','false')}})}
+    ch.classList.toggle('on');ch.setAttribute('aria-pressed',ch.classList.contains('on'));touch();if(k==='s1.gender'&&tab===1)drawGeo();return}
+  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,i=+b.dataset.i,si=+b.dataset.s;
+  const re=()=>{touch();render()};
+  if(a==='addcase'){const c=newCase();cases.unshift(c);cur=c;tab=0;dirty.add(c.id);flush();render();window.scrollTo(0,0)}
+  else if(a==='selcase'){cur=cases.find(c=>c.id===b.dataset.id)||cur;render()}
+  else if(a==='tab'){tab=+b.dataset.t;render()}
+  else if(a==='next'){tab=Math.min(6,tab+1);render();window.scrollTo(0,0)}
+  else if(a==='addmem'){cur.s2.members.push({});re()}
+  else if(a==='delmem'){cur.s2.members.splice(i,1);re()}
+  else if(a==='addses'){const n=cur.sessions.length;cur.sessions.push({id:uid(),date:today(),no:String(n+1)});re()}
+  else if(a==='delses')ask('確定刪除這次會談紀錄？刪除後無法復原。',()=>{cur.sessions.splice(i,1);re()},'','刪除');
+  else if(a==='addsup'){cur.sups.push({id:uid(),date:today(),items:[{}]});re()}
+  else if(a==='delsup')ask('確定刪除這次督導紀錄？刪除後無法復原。',()=>{cur.sups.splice(i,1);re()},'','刪除');
+  else if(a==='additem'){cur.sups[si].items.push({});re()}
+  else if(a==='delitem'){cur.sups[si].items.splice(i,1);re()}
+  else if(a==='delcase')ask(`確定刪除個案「${cur.code||'未命名'}」的全部紀錄？刪除後無法復原。`,()=>{const id=cur.id;cases=cases.filter(c=>c.id!==id);dirty.add(id);flush();start()},'','刪除');
+  else if(a==='savever'){const t=(cur.s4.text||'').trim();if(!t)return;cur.s4.history.unshift({date:today(),text:t});re()}
+  else if(a==='aiconcept'){const th=cur.s4.theories.join('、')||'自行選擇最貼近資料的取向';
+    const t=await ai(`你是協助諮商心理師進行臨床思考的夥伴。請根據下列個案資料，撰寫一段個案概念化的工作假設。\n${RULE}\n參考取向：${th}，但請整合成一段，不逐一介紹理論。內容整合早期經驗、核心信念、情緒因應、人際互動循環與目前困擾之間可能的關聯，並指出可能的內在衝突。\n格式：一個完整段落，300 字以內，不使用條列，不加標題。\n\n個案資料：\n${rec(cur,[1,2,3,5,6])}`,$('#cdraft'),b);
+    if(t)$('#cadopt').hidden=false}
+  else if(a==='adopt'){const t=$('#cdraft').textContent.trim();const go=()=>{cur.s4.text=t;re()};cur.s4.text?ask('要用 AI 草稿取代目前的概念化內容嗎？建議先「存為一個版本」保留舊版。',go,'','取代'):go()}
+  else if(a==='aises'){const s=cur.sessions[i],box=b.closest('details').querySelector(`[data-k="sessions.${i}.summary"]`);
+    const t=await ai(`你是協助諮商心理師整理會談紀錄的助手。請根據下列單次會談資料，整理會談歷程摘要。\n${RULE}\n不擴寫未提供的內容。若有多筆事件，先分別簡述每筆事件與個案的反應，再用一兩句統整本次會談的主要歷程。250 字以內，可用簡短條列。\n\n會談資料：\n日期：${s.date||''}｜第 ${s.no||''} 次\n主要事件與困擾：${s.events||''}\n情緒反應：${s.emo||''}\n認知反應：${s.cog||''}\n行為反應：${s.beh||''}\n心理師觀察：${s.obs||''}\n介入：${(s.interv||[]).join('、')} ${s.intervNote||''}`,box,b);
+    if(t){s.summary=t;box.value=t;touch()}else box.value=s.summary||''}
+  else if(a==='copy'){const t=rec(cur);try{await navigator.clipboard.writeText(t);$('#cpmsg').textContent='已複製'}catch(err){const r=document.createRange();r.selectNodeContents($('#rec'));getSelection().removeAllRanges();getSelection().addRange(r);$('#cpmsg').textContent='已選取全文，請手動複製'}}
+  else if(a==='dl'){const ok=await saveFile(`${(cur.code||'個案').replace(/[^\w\u4e00-\u9fff-]/g,'')}-個案紀錄-${today()}.txt`,rec(cur),'text/plain');if(!ok)$('#cpmsg').textContent='無法下載，請改用「複製全文」'}
+  else if(a==='export'){const t=JSON.stringify({app:'case-insight',v:1,exported:today(),cases},null,1);
+    if(await saveFile(`case-insight-備份-${today()}.json`,t,'application/json')){try{localStorage.setItem(LS+'-backup',today())}catch(e){}banner();return}
+    ask('無法直接存檔，請複製下方內容另存為 .json 檔。',null,`<textarea readonly>${esc(t)}</textarea>`)}
+  else if(a==='ovok'){$('#ov').hidden=true;const f=ovFn;ovFn=null;f&&f()}
+  else if(a==='ovno'){$('#ov').hidden=true;ovFn=null}
+});
+$('#imp').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const d=JSON.parse(await f.text()),list=(d.cases||[]).map(norm);let n=0;
+    list.forEach(c=>{if(!c.id)return;const j=cases.findIndex(x=>x.id===c.id);if(j<0){cases.push(c);n++}else if((c.updated||0)>(cases[j].updated||0)){cases[j]=c;n++}dirty.add(c.id)});
+    flush();start();ask(`已匯入 ${n} 筆個案（較新的版本會取代舊版本）。`,null)}
+  catch(err){ask('這個檔案無法讀取，請確認是本工具匯出的備份檔。',null)}});
+
+/* ---------- boot ---------- */
+mode='local';try{cases=(JSON.parse(localStorage.getItem(LS)||'[]')).map(norm)}catch(e){cases=[]}
+banner();status(cases.length?'已載入':'尚無資料');start();
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&dirty.size){clearTimeout(tmr);flush()}});
+window.addEventListener('pagehide',()=>{if(dirty.size)flush()});
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body></html>
